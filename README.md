@@ -1,51 +1,66 @@
-<!-- DRAFT — review and rewrite in your own words before publishing -->
+# SQL E-commerce Analytics
 
-# E-commerce SQL Analytics
+A small SQLite database for a made-up online store, with a set of SQL queries
+that answer the kind of business questions an analyst actually gets asked.
 
-A small SQL analytics project that builds a synthetic e-commerce database in SQLite and answers ten realistic business questions about revenue, customers, refunds, and data quality.
+I built this to practise writing analytical SQL against data that isn't tidy.
+The seed data has null values, refunds, and a few records that don't quite tie
+up, because real data is never clean and I wanted the queries to deal with that
+rather than assume it away.
 
-## The problem it solves
+![Query output](docs/sample-output.png)
 
-Raw transactional data (customers, orders, line items, payments) is hard to act on directly. Stakeholders want answers: *Is revenue growing? Who are our best customers? Which products get refunded? Are there billing errors?* This project turns four messy tables into clear, decision-ready metrics using nothing but SQL.
+## What's in here
 
-The seed data is deliberately imperfect — missing countries, pending payments with no settle date, refunds as negative payment amounts, and orders whose payments do not match their line-item totals — so the queries also demonstrate basic data-quality checks.
+- `schema.sql` - four tables: customers, orders, order_items and payments, with
+  primary and foreign keys
+- `seed.sql` - synthetic data, roughly 50 customers and 300 orders, with some
+  deliberate mess: missing countries, pending payments with no paid date,
+  refunds, an order with no payment, a cancelled order
+- `queries.sql` - 10 queries, each with a comment above it saying which
+  business question it answers
+- `run_queries.py` - builds the database and prints the result of every query
 
-## How to run it
+## The questions it answers
 
-Requires Python 3.13 (uses the bundled `sqlite3` module — no third-party packages).
+1. Monthly revenue trend, and month-over-month growth
+2. Top 10 customers by lifetime value
+3. Refund rate for each product
+4. Orders where the payment total doesn't match the order items total
+5. Cohort analysis - by signup month, how many customers became repeat buyers
+6. Running cumulative revenue, month by month
+7. Revenue and customer count by country
+8. Average order value by order status
+9. The top customer in each country
+10. Best-selling products by units sold, with their overall rank
 
-```
+Between them the queries use JOINs, GROUP BY, CTEs, window functions (LAG,
+running SUM, ROW_NUMBER and RANK) and CASE expressions.
+
+## Running it
+
+You only need Python, since SQLite comes built in. From the project folder:
+
+```bash
 python run_queries.py
 ```
 
-This rebuilds `analytics.db` from `schema.sql` and `seed.sql`, then runs every query in `queries.sql` and prints each result as an aligned table.
-
-## Files
-
-| File | Purpose |
-|------|---------|
-| `schema.sql` | Table definitions (primary keys, foreign keys, types) |
-| `seed.sql` | Synthetic data: ~50 customers, ~300 orders, ~700 items, ~280 payments |
-| `queries.sql` | 10 analytical queries, each documented with its business question |
-| `run_queries.py` | Builds the database and runs every query |
-
-## Business questions and insights
-
-1. **Monthly revenue trend with month-over-month growth %** — tracks net revenue per month and the percentage change versus the prior month.
-2. **Top customers by lifetime value** — ranks the ten customers who have paid the most in total.
-3. **Refund rate by product** — shows which products are most often tied to refunded orders.
-4. **Payment mismatches** — flags orders where the payment total does not equal the order-items total (a billing/data-quality issue).
-5. **Cohort / reorder analysis** — groups customers by signup month and measures what share became repeat buyers.
-6. **Running cumulative revenue** — a running total of net revenue across all months.
-7. **Revenue by country** — net revenue, customer count, and order count per country (NULL countries bucketed as "Unknown").
-8. **Average order value by status** — AOV broken down across completed, pending, cancelled, and refunded orders.
-9. **Top customer per country** — uses `ROW_NUMBER()` partitioned by country to surface the highest-value customer in each market.
-10. **Best-selling products** — top five products by units sold, with an overall sales rank.
-
-## Screenshot
-
-<!-- TODO: add a screenshot of the run_queries.py output here -->
+It rebuilds `analytics.db` from `schema.sql` and `seed.sql` each time, then runs
+every query in `queries.sql` and prints the results. You can also open the
+queries in any SQLite tool if you'd rather poke around yourself.
 
 ## What I learned
 
-<!-- TODO: write one or two honest sentences about what you took away from this project -->
+The thing that caught me out was month-over-month growth. One month had negative
+net revenue because refunds outweighed sales, and a percentage change measured
+against a negative number is meaningless - it gave me a -2400% figure. I changed
+the query to return NULL for those rows instead. It's a small fix, but it's the
+kind of edge case that decides whether a number can be trusted or not.
+
+I also got a lot more comfortable with when a window function is the right tool.
+A running total or a per-country rank needs every row kept, so GROUP BY can't do
+it - that finally clicked properly while building queries 6 and 9.
+
+## A note on the data
+
+All the data is synthetic, generated for this project. Nothing here is real.
