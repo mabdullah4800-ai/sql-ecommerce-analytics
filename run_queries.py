@@ -48,34 +48,54 @@ def build_database():
     return conn
 
 
-def split_statements(sql_text):
-    """
-    Split a .sql file into (heading, statement) pairs.
+def heading_and_code(block):
+    """Split one query block into (heading, sql_code).
 
-    A statement ends at a ';'. The "heading" is the block of leading
-    '--' comment lines immediately above the statement; it is used as a
-    human-readable title when printing results. Empty statements (e.g.
-    trailing whitespace or comment-only chunks) are skipped.
+    `block` is a chunk of the file containing a query and the comment
+    lines above it. The heading is the last unbroken run of '--' comment
+    lines sitting directly on top of the SQL (a blank line breaks the
+    run, so the file's top banner is not picked up as Q1's heading).
+    """
+    comment_run = []
+    code_lines = []
+    for line in block.splitlines():
+        stripped = line.strip()
+        if code_lines:
+            if stripped:
+                code_lines.append(line)
+        elif not stripped:
+            comment_run = []  # blank line: start the comment run over
+        elif stripped.startswith("--"):
+            comment_run.append(stripped.lstrip("-").strip())
+        else:
+            code_lines.append(line)  # first line of actual SQL
+    heading = " ".join(comment_run).strip() or "(query)"
+    return heading, "\n".join(code_lines).strip()
+
+
+def split_statements(sql_text):
+    """Split a .sql file into (heading, statement) pairs.
+
+    Statements are separated by ';'. We cannot just str.split(';'),
+    because a ';' can appear inside a string literal or a comment.
+    sqlite3.complete_statement() knows the SQLite grammar, so we feed it
+    lines until it confirms a complete statement -- that is the safe
+    way to find a real terminator.
     """
     pairs = []
-    for chunk in sql_text.split(";"):
-        comment_lines = []
-        code_lines = []
-        for line in chunk.splitlines():
-            stripped = line.strip()
-            if not stripped:
-                continue
-            if stripped.startswith("--"):
-                # Only treat as a heading line if no SQL has appeared yet.
-                if not code_lines:
-                    comment_lines.append(stripped.lstrip("-").strip())
-            else:
-                code_lines.append(line)
-        statement = "\n".join(code_lines).strip()
-        if not statement:
-            continue  # skip empty / comment-only chunks
-        heading = " ".join(comment_lines).strip() or "(query)"
-        pairs.append((heading, statement))
+    buffer = ""
+    for line in sql_text.splitlines(keepends=True):
+        buffer += line
+        if sqlite3.complete_statement(buffer):
+            heading, code = heading_and_code(buffer)
+            if code:
+                pairs.append((heading, code))
+            buffer = ""
+    # Anything left over is a final statement with no trailing ';'.
+    if buffer.strip():
+        heading, code = heading_and_code(buffer)
+        if code:
+            pairs.append((heading, code))
     return pairs
 
 

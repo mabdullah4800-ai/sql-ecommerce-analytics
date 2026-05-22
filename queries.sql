@@ -2,8 +2,8 @@
 -- queries.sql -- Analytical queries against the e-commerce DB.
 --
 -- Each query is preceded by a comment header stating the business
--- question it answers. run_queries.py splits this file on the ';'
--- that ends each statement, so every query MUST end with a ';'.
+-- question it answers. run_queries.py splits this file into separate
+-- statements, so every query must end with a semicolon.
 --
 -- SQLite features used: CTEs, window functions (SUM OVER, RANK,
 -- ROW_NUMBER, LAG), CASE expressions, multi-table JOINs, GROUP BY.
