@@ -14,6 +14,9 @@
 --     compare with the previous one (month-over-month growth %)?
 --     Revenue = settled payments only (paid_date IS NOT NULL).
 --     Refunds (negative amounts) are included so this is NET revenue.
+--     Growth % is left NULL when the previous month is zero or
+--     negative: a percentage change off a non-positive base is not a
+--     meaningful number, so it is better to show nothing than nonsense.
 WITH monthly AS (
     SELECT
         strftime('%Y-%m', paid_date) AS month,
@@ -27,7 +30,8 @@ SELECT
     ROUND(net_revenue, 2)                                  AS net_revenue,
     ROUND(LAG(net_revenue) OVER (ORDER BY month), 2)        AS prev_month,
     CASE
-        WHEN LAG(net_revenue) OVER (ORDER BY month) IS NULL THEN NULL
+        WHEN LAG(net_revenue) OVER (ORDER BY month) IS NULL  THEN NULL
+        WHEN LAG(net_revenue) OVER (ORDER BY month) <= 0     THEN NULL
         ELSE ROUND(
             (net_revenue - LAG(net_revenue) OVER (ORDER BY month))
             * 100.0 / LAG(net_revenue) OVER (ORDER BY month), 1)
